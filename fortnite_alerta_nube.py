@@ -13,6 +13,7 @@ UMBRAL = 15
 PAGINAS_REFRESCO = 20            # páginas recientes que revisa para detectar islas nuevas
 MAX_PAGINAS_INICIAL = 3000       # solo se usa si no existe mis_islas.json
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")   # viene de un "secret" de GitHub
+DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK", "")   # idem (opcional)
 ARCHIVO_ISLAS = "mis_islas.json"
 ARCHIVO_ESTADO = "estado.json"
 
@@ -104,13 +105,38 @@ def avisar(titulo, mensaje, code=None, prioridad="4", etiquetas="fire"):
         print("Error enviando aviso:", e)
 
 
+def avisar_discord(code, titulo, ccu, emoji, frase, color):
+    if not DISCORD_WEBHOOK:
+        return
+    enlace = f"https://fortnite.gg/island?code={code}"
+    embed = {
+        "title": f"{emoji} {titulo}",
+        "url": enlace,
+        "description": f"{frase}\n\n[👉 Abrir la isla]({enlace})",
+        "color": color,
+        "fields": [
+            {"name": "👥 Jugadores", "value": f"**{ccu}**", "inline": True},
+            {"name": "🎯 Umbral", "value": str(UMBRAL), "inline": True},
+            {"name": "🕒 Hora", "value": hora_madrid(), "inline": True},
+        ],
+        "footer": {"text": "Alerta Fortnite"},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        r = requests.post(DISCORD_WEBHOOK, json={"embeds": [embed]}, timeout=15)
+        if r.status_code >= 300:
+            print("Discord respondió", r.status_code, r.text[:200])
+    except requests.RequestException as e:
+        print("Error enviando a Discord:", e)
+
+
 def aviso_bonito(code, titulo, ccu):
     if ccu >= 50:
-        emoji, frase, prio, tags = "🚀", "¡Tu isla está explotando!", "5", "rocket,tada"
+        emoji, frase, prio, tags, color = "🚀", "¡Tu isla está explotando!", "5", "rocket,tada", 0xE91E63
     elif ccu >= 30:
-        emoji, frase, prio, tags = "⚡", "¡Está subiendo fuerte!", "4", "zap,chart_with_upwards_trend"
+        emoji, frase, prio, tags, color = "⚡", "¡Está subiendo fuerte!", "4", "zap,chart_with_upwards_trend", 0xFFC107
     else:
-        emoji, frase, prio, tags = "🔥", "¡Se está llenando!", "4", "fire"
+        emoji, frase, prio, tags, color = "🔥", "¡Se está llenando!", "4", "fire", 0xFF6B00
     cuerpo = (
         f"{frase}\n\n"
         f"👥 **{ccu} jugadores** ahora mismo\n"
@@ -119,6 +145,7 @@ def aviso_bonito(code, titulo, ccu):
         f"👉 Toca para abrir la isla"
     )
     avisar(f"{emoji} {titulo}", cuerpo, code=code, prioridad=prio, etiquetas=tags)
+    avisar_discord(code, titulo, ccu, emoji, frase, color)
 
 
 def main():
