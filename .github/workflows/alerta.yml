@@ -28,6 +28,7 @@ jobs:
       - name: Comprobar islas
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: python fortnite_alerta_nube.py
 
       - name: Guardar estado
