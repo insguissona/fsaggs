@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 CREADOR = "marcusz"
-UMBRAL = 15
+UMBRAL = 10
 PAGINAS_REFRESCO = 20            # páginas recientes que revisa para detectar islas nuevas
 MAX_PAGINAS_INICIAL = 3000       # solo se usa si no existe mis_islas.json
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")   # viene de un "secret" de GitHub
@@ -70,20 +70,55 @@ def ccu_actual(code):
     return valores[-1] if valores else None
 
 
-def avisar(titulo, mensaje):
+def hora_madrid():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Europe/Madrid")).strftime("%H:%M")
+    except Exception:
+        return datetime.now().strftime("%H:%M")
+
+
+def avisar(titulo, mensaje, code=None, prioridad="4", etiquetas="fire"):
     print(titulo, "-", mensaje)
     if not NTFY_TOPIC:
         print("Falta NTFY_TOPIC (secret de GitHub)")
         return
+    cabeceras = {
+        "Title": titulo.encode("utf-8"),
+        "Priority": prioridad,
+        "Tags": etiquetas,
+        "Markdown": "yes",
+    }
+    if code:
+        enlace = f"https://fortnite.gg/island?code={code}"
+        cabeceras["Click"] = enlace                                   # tocar el aviso abre la isla
+        cabeceras["Actions"] = f"view, Ver isla, {enlace}"            # botón bajo el aviso
     try:
         requests.post(
             f"https://ntfy.sh/{NTFY_TOPIC}",
             data=mensaje.encode("utf-8"),
-            headers={"Title": titulo.encode("utf-8"), "Priority": "high", "Tags": "fire"},
+            headers=cabeceras,
             timeout=15,
         )
     except requests.RequestException as e:
         print("Error enviando aviso:", e)
+
+
+def aviso_bonito(code, titulo, ccu):
+    if ccu >= 50:
+        emoji, frase, prio, tags = "🚀", "¡Tu isla está explotando!", "5", "rocket,tada"
+    elif ccu >= 30:
+        emoji, frase, prio, tags = "⚡", "¡Está subiendo fuerte!", "4", "zap,chart_with_upwards_trend"
+    else:
+        emoji, frase, prio, tags = "🔥", "¡Se está llenando!", "4", "fire"
+    cuerpo = (
+        f"{frase}\n\n"
+        f"👥 **{ccu} jugadores** ahora mismo\n"
+        f"🎯 Umbral: {UMBRAL}\n"
+        f"🕒 {hora_madrid()}\n\n"
+        f"👉 Toca para abrir la isla"
+    )
+    avisar(f"{emoji} {titulo}", cuerpo, code=code, prioridad=prio, etiquetas=tags)
 
 
 def main():
@@ -112,7 +147,7 @@ def main():
         if ccu is None:
             avisado[code] = False
         elif ccu > UMBRAL and not avisado.get(code):
-            avisar(f"🔥 {titulo}", f"{ccu} jugadores ahora mismo (umbral {UMBRAL})")
+            aviso_bonito(code, titulo, ccu)
             avisado[code] = True
         elif ccu <= UMBRAL:
             avisado[code] = False
