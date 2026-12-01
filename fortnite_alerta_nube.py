@@ -60,15 +60,19 @@ def rastrear(max_paginas, islas):
         time.sleep(0.2)
 
 
-def ccu_actual(code):
+VENTANA_MIN = 45   # mira los últimos 45 min, así no se pierde un pico si GitHub se retrasa
+
+
+def ccu_pico(code):
+    """Devuelve el MÁXIMO de jugadores de la ventana (no solo el último minuto)."""
     ahora = datetime.now(timezone.utc)
-    desde = ahora - timedelta(minutes=30)
+    desde = ahora - timedelta(minutes=VENTANA_MIN)
     data = get_json(
         f"{API}/{code}/metrics/minute/peak-ccu",
         params={"from": desde.isoformat(), "to": ahora.isoformat()},
     )
     valores = [p["value"] for p in data.get("intervals", []) if p.get("value") is not None]
-    return valores[-1] if valores else None
+    return max(valores) if valores else None
 
 
 def hora_madrid():
@@ -166,7 +170,7 @@ def main():
 
     for code, titulo in islas.items():
         try:
-            ccu = ccu_actual(code)
+            ccu = ccu_pico(code)
         except Exception as e:
             print(f"Error con {code}:", e)
             continue
