@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 CREADOR = "marcusz"
-UMBRAL = 15
+UMBRAL = 0
 PAGINAS_REFRESCO = 20            # páginas recientes que revisa para detectar islas nuevas
 MAX_PAGINAS_INICIAL = 3000       # solo se usa si no existe mis_islas.json
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")   # viene de un "secret" de GitHub
